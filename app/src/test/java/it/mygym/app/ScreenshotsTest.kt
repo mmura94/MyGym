@@ -16,6 +16,7 @@ import it.mygym.app.ui.EditorScreen
 import it.mygym.app.ui.EditorState
 import it.mygym.app.ui.LibraryScreen
 import it.mygym.app.ui.ProfileScreen
+import it.mygym.app.ui.RoutineDetailScreen
 import it.mygym.app.ui.MainScreen
 import it.mygym.app.ui.MyGymTheme
 import it.mygym.app.ui.NutritionScreen
@@ -107,6 +108,14 @@ abstract class ScreenshotsBase(private val mode: ThemeMode, private val dir: Str
         rule.mainClock.autoAdvance = false
         rule.setContent { MyGymTheme(mode) { EditorScreen(state, p, p.routines.first().id, {}, {}, {}) } }
         shot("09_modifica_scheda")
+    }
+
+    @Test fun s12_dettaglioScheda() {
+        val vm = viewModel(false)
+        val r = vm.catalog.value.routines.first { it.routineId == vm.catalog.value.nextRoutineId }
+        rule.mainClock.autoAdvance = false
+        rule.setContent { MyGymTheme(mode) { RoutineDetailScreen(r, true, history.first().startedAt, false, {}, {}, {}) } }
+        shot("12_dettaglio_scheda")
     }
 
     @Test fun s10_libreria() {

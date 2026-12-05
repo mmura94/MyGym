@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -88,15 +89,15 @@ fun estimatedMinutes(r: RoutinePreview): Int {
     return ((sec / 60 + 2) / 5) * 5
 }
 
+internal fun routineLetter(name: String) = name.substringBefore(" ").substringBefore("·").trim().ifEmpty { name.take(1) }
+
 fun muscleLabels(exercises: List<ExerciseEntry>): List<String> =
     exercises.map { MuscleGroup.of(it.group).label }.filter { it != MuscleGroup.OTHER.label }.distinct()
 
-private fun routineLetter(name: String) = name.substringBefore(" ").substringBefore("·").trim().ifEmpty { name.take(1) }
-private fun routineTitle(name: String) = name.substringAfter("· ", name)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun WorkoutHomeScreen(vm: AppViewModel, onOpenActive: () -> Unit, onEdit: (String) -> Unit) {
+fun WorkoutHomeScreen(vm: AppViewModel, onOpenActive: () -> Unit, onEdit: (String) -> Unit, onOpenRoutine: (String) -> Unit) {
     val programId by vm.programId.collectAsStateWithLifecycle()
     val program by vm.program.collectAsStateWithLifecycle()
     val catalog by vm.catalog.collectAsStateWithLifecycle()
@@ -104,7 +105,6 @@ fun WorkoutHomeScreen(vm: AppViewModel, onOpenActive: () -> Unit, onEdit: (Strin
     val workouts by vm.workouts.collectAsStateWithLifecycle()
     val profile by vm.profile.collectAsStateWithLifecycle()
     var showGuidelines by rememberSaveable { mutableStateOf(false) }
-    var confirm by remember { mutableStateOf<RoutinePreview?>(null) }
     val b = Brand.colors
 
     val next = catalog.routines.firstOrNull { it.routineId == catalog.nextRoutineId } ?: catalog.routines.firstOrNull()
@@ -132,22 +132,16 @@ fun WorkoutHomeScreen(vm: AppViewModel, onOpenActive: () -> Unit, onEdit: (Strin
         item {
             val s = session
             if (s != null) ActiveHero(s, onOpenActive)
-            else if (next != null) NextHero(next, onStart = { start(next) }, onEdit = { onEdit(next.routineId) })
+            else if (next != null) NextHero(next, onStart = { start(next) }, onEdit = { onEdit(next.routineId) }, onOpen = { onOpenRoutine(next.routineId) })
         }
         item {
             SectionTitle("Le tue schede") {
                 TextButton(onClick = { onEdit(next?.routineId ?: "") }) { Text("Modifica", color = b.accentText, fontWeight = FontWeight.Bold) }
             }
         }
-        item {
-            val others = catalog.routines.filter { it.routineId != next?.routineId || session != null }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp), maxItemsInEachRow = 2) {
-                others.forEach { r ->
-                    val last = workouts.filter { it.routineId == r.routineId }.maxOfOrNull { it.startedAt }
-                    RoutineTile(r, last, Modifier.weight(1f)) { if (session == null) confirm = r else onOpenActive() }
-                }
-                if (others.size % 2 == 1) Spacer(Modifier.weight(1f))
-            }
+        items(catalog.routines, key = { it.routineId }) { r ->
+            val last = workouts.filter { it.routineId == r.routineId }.maxOfOrNull { it.startedAt }
+            RoutineRow(r, isNext = r.routineId == next?.routineId, lastDone = last) { onOpenRoutine(r.routineId) }
         }
         item { HomeStats(workouts) }
         item {
@@ -169,15 +163,6 @@ fun WorkoutHomeScreen(vm: AppViewModel, onOpenActive: () -> Unit, onEdit: (Strin
         }
     }
 
-    confirm?.let { r ->
-        AlertDialog(
-            onDismissRequest = { confirm = null },
-            title = { Text("Iniziare ${r.name}?") },
-            text = { Text("${r.exercises.size} esercizi · ${r.exercises.sumOf { it.sets.size }} serie · circa ${estimatedMinutes(r)} minuti. La sequenza consigliata ripartirà da questa scheda.") },
-            confirmButton = { TextButton(onClick = { confirm = null; start(r) }) { Text("Inizia", fontWeight = FontWeight.Bold) } },
-            dismissButton = { TextButton(onClick = { confirm = null }) { Text("Annulla") } },
-        )
-    }
 }
 
 @Composable
@@ -223,12 +208,12 @@ private fun WeekStrip(workouts: List<WorkoutRecord>, target: Int) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun NextHero(r: RoutinePreview, onStart: () -> Unit, onEdit: () -> Unit) {
+private fun NextHero(r: RoutinePreview, onStart: () -> Unit, onEdit: () -> Unit, onOpen: () -> Unit) {
     val b = Brand.colors
     val ink = b.onAccent
     val progressed = r.exercises.count { e -> e.sets.firstOrNull()?.progressed == true }
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(b.accent).padding(20.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(b.accent).clickable(onClick = onOpen).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -250,6 +235,10 @@ private fun NextHero(r: RoutinePreview, onStart: () -> Unit, onEdit: () -> Unit)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             AccentButton("Inizia", onStart, Modifier.weight(1f), icon = Icons.Filled.PlayArrow, container = ink, content = b.accent)
+            Surface(onClick = onOpen, shape = RoundedCornerShape(16.dp), color = Color.Transparent, contentColor = ink,
+                modifier = Modifier.height(52.dp).border(1.5.dp, ink.copy(alpha = 0.35f), RoundedCornerShape(16.dp))) {
+                Box(Modifier.padding(horizontal = 16.dp), contentAlignment = Alignment.Center) { Text("Dettagli", fontWeight = FontWeight.Bold, fontSize = 15.sp) }
+            }
             Surface(onClick = onEdit, shape = RoundedCornerShape(16.dp), color = Color.Transparent, contentColor = ink,
                 modifier = Modifier.size(52.dp).border(1.5.dp, ink.copy(alpha = 0.35f), RoundedCornerShape(16.dp))) {
                 Box(contentAlignment = Alignment.Center) { Icon(Icons.Filled.Edit, "Modifica scheda") }
@@ -270,19 +259,6 @@ private fun ActiveHero(s: ActiveSession, onOpen: () -> Unit) {
         Text(s.routineName, color = b.onAccent, fontFamily = Grotesk, fontWeight = FontWeight.Bold, fontSize = 28.sp)
         Text("${Fmt.clock(now - s.startedAt)} · ${s.doneSets} di ${s.totalSets} serie", color = b.onAccent, fontSize = 14.sp)
         AccentButton("Riprendi", onOpen, Modifier.fillMaxWidth(), icon = Icons.Filled.PlayArrow, container = b.onAccent, content = b.accent)
-    }
-}
-
-@Composable
-private fun RoutineTile(r: RoutinePreview, last: Long?, modifier: Modifier, onClick: () -> Unit) {
-    val b = Brand.colors
-    Column(
-        modifier.clip(RoundedCornerShape(18.dp)).background(b.card).clickable(onClick = onClick).padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(3.dp),
-    ) {
-        Text(routineLetter(r.name), fontFamily = Grotesk, fontWeight = FontWeight.Bold, fontSize = 22.sp, color = b.accentText)
-        Text(routineTitle(r.name), fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(if (last != null) "Ultima: ${shortFmt.format(Date(last))}" else "${r.exercises.size} esercizi", fontSize = 12.sp, color = b.muted)
     }
 }
 

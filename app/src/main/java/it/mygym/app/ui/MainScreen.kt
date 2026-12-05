@@ -69,6 +69,8 @@ fun MainScreen(vm: AppViewModel) {
     var showActive by rememberSaveable { mutableStateOf(false) }
     var detailId by rememberSaveable { mutableStateOf<String?>(null) }
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
+    var routineId by rememberSaveable { mutableStateOf<String?>(null) }
+    val catalog by vm.catalog.collectAsStateWithLifecycle()
     val editor = remember { EditorState() }
     val session by vm.session.collectAsStateWithLifecycle()
     val workouts by vm.workouts.collectAsStateWithLifecycle()
@@ -108,6 +110,26 @@ fun MainScreen(vm: AppViewModel) {
                 BackHandler { showActive = false }
                 ActiveWorkoutScreen(active, vm, onBack = { showActive = false })
             }
+            routineId != null && catalog.routines.any { it.routineId == routineId } -> {
+                val r = catalog.routines.first { it.routineId == routineId }
+                BackHandler { routineId = null }
+                RoutineDetailScreen(
+                    r = r,
+                    isNext = r.routineId == catalog.nextRoutineId,
+                    lastDone = workouts.filter { it.routineId == r.routineId }.maxOfOrNull { it.startedAt },
+                    sessionActive = active != null,
+                    onBack = { routineId = null },
+                    onStart = {
+                        if (active == null) vm.start(r)
+                        routineId = null
+                        showActive = true
+                    },
+                    onEdit = {
+                        editor.reset()
+                        editing = r.routineId
+                    },
+                )
+            }
             detail != null -> {
                 BackHandler { detailId = null }
                 WorkoutDetailScreen(detail, workouts, onBack = { detailId = null }, onDelete = {
@@ -121,10 +143,11 @@ fun MainScreen(vm: AppViewModel) {
                         Tab.Workout -> WorkoutHomeScreen(
                             vm,
                             onOpenActive = { showActive = true },
-                            onEdit = { routineId ->
+                            onEdit = { id ->
                                 editor.reset()
-                                editing = routineId
+                                editing = id
                             },
+                            onOpenRoutine = { routineId = it },
                         )
                         Tab.History -> HistoryScreen(workouts, onOpen = { detailId = it })
                         Tab.Progress -> ProgressScreen(workouts)
