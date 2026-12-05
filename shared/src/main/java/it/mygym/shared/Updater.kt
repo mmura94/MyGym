@@ -22,14 +22,15 @@ import java.security.MessageDigest
 /**
  * Aggiornamento automatico senza Play Store.
  *
- * Le build vengono pubblicate nel repository pubblico [UPDATES_REPO] (vedi scripts/publish-update.ps1):
- * latest.json descrive l'ultima versione di telefono e orologio. L'app lo legge, scarica l'APK,
+ * Le build vengono pubblicate nel branch [UPDATES_BRANCH] del repository pubblico [UPDATES_REPO]
+ * (vedi scripts/publish-update.ps1): latest.json descrive l'ultima versione di telefono e orologio. L'app lo legge, scarica l'APK,
  * ne verifica lo SHA-256 e lo installa con PackageInstaller (stessa firma → aggiornamento sul posto,
  * i dati restano).
  */
 object Updater {
-    const val UPDATES_REPO = "mmura94/MyGym-updates"
-    private const val MANIFEST_URL = "https://raw.githubusercontent.com/$UPDATES_REPO/main/latest.json"
+    const val UPDATES_REPO = "mmura94/MyGym"
+    const val UPDATES_BRANCH = "updates"
+    private const val MANIFEST_URL = "https://raw.githubusercontent.com/$UPDATES_REPO/$UPDATES_BRANCH/latest.json"
 
     enum class Target { PHONE, WEAR }
 
