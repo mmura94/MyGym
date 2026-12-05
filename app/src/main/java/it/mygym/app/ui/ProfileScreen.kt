@@ -197,6 +197,15 @@ fun ProfileScreen(vm: AppViewModel) {
             }
         }
 
+        item {
+            val checked by vm.updateChecked.collectAsStateWithLifecycle()
+            Section("App") {
+                Text("Versione ${vm.versionName}", fontSize = 14.sp)
+                SoftButton("Controlla aggiornamenti", { vm.checkUpdates(manual = true) }, Modifier.fillMaxWidth())
+                checked?.let { Text(it, fontSize = 12.sp, color = b.muted) }
+                Text("Gli aggiornamenti arrivano da soli: all'apertura l'app controlla se c'è una versione nuova.", fontSize = 12.sp, color = b.muted)
+            }
+        }
         item { SoftButton("Esci dall'account", vm::signOut, Modifier.fillMaxWidth()) }
         item {
             Text(

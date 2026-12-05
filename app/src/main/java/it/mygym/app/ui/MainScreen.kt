@@ -166,6 +166,7 @@ fun MainScreen(vm: AppViewModel) {
                 }
             }
         }
+        UpdateDialog(vm)
     }
 }
 

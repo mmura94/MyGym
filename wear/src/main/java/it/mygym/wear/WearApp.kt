@@ -59,6 +59,11 @@ import it.mygym.shared.ActiveSession
 import it.mygym.shared.Fmt
 import it.mygym.shared.RoutineCatalog
 import it.mygym.shared.SessionFactory
+import it.mygym.shared.Updater
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.mutableStateOf
 import kotlinx.coroutines.delay
 
 private val Lime = Color(0xFFD4FF3A)
@@ -95,6 +100,7 @@ fun WearApp() {
                         nav.navigate("workout")
                     },
                     onResume = { nav.navigate("workout") },
+                    checkUpdates = true,
                 )
             }
             composable("workout") {
@@ -193,9 +199,33 @@ internal fun HomeScreen(
     catalog: RoutineCatalog?,
     onStart: (it.mygym.shared.RoutinePreview) -> Unit,
     onResume: () -> Unit,
+    checkUpdates: Boolean = false,
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var update by remember { mutableStateOf<Updater.Available?>(null) }
+    val updateState by Updater.state.collectAsState()
+    val scope = rememberCoroutineScope()
+    if (checkUpdates) LaunchedEffect(Unit) { update = Updater.check(context, Updater.Target.WEAR) }
     ScreenList {
         item { ListHeader { Text("MyGym", fontWeight = FontWeight.Bold) } }
+        update?.let { u ->
+            item {
+                val label = when (val st = updateState) {
+                    is Updater.State.Downloading -> "Download ${(st.progress * 100).toInt()}%"
+                    Updater.State.Installing -> "Installazione…"
+                    is Updater.State.Failed -> "Errore · riprova"
+                    Updater.State.Idle -> "Aggiorna a ${u.file.versionName}"
+                }
+                Chip(
+                    onClick = { if (updateState !is Updater.State.Downloading) scope.launch { Updater.downloadAndInstall(context, u) } },
+                    label = { Text(label, fontWeight = FontWeight.Bold) },
+                    secondaryLabel = { Text((updateState as? Updater.State.Failed)?.message ?: "Nuova versione", maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                    icon = { Icon(Icons.Filled.Refresh, null) },
+                    colors = ChipDefaults.chipColors(backgroundColor = Color(0xFF8AB4FF), contentColor = Ink, iconColor = Ink, secondaryContentColor = Ink),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
         when {
             session != null -> item {
                 Chip(

@@ -17,8 +17,8 @@ android {
         applicationId = "com.mmura.mygym"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = providers.gradleProperty("mygym.versionCode").get().toInt()
+        versionName = providers.gradleProperty("mygym.versionName").get()
         buildConfigField("boolean", "HAS_FIREBASE", hasFirebase.toString())
     }
     buildTypes {

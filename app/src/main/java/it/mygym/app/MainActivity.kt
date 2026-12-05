@@ -49,5 +49,6 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         vm.refreshWatch()
+        vm.checkUpdates()
     }
 }

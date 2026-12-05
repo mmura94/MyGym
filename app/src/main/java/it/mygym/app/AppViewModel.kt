@@ -26,6 +26,7 @@ import it.mygym.shared.RoutinePreview
 import it.mygym.shared.SessionAction
 import it.mygym.shared.SessionFactory
 import it.mygym.shared.WorkoutRecord
+import it.mygym.shared.Updater
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -200,6 +201,46 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun setRestVibration(enabled: Boolean) {
         Haptics.setEnabled(getApplication(), enabled)
         _restVibration.value = enabled
+    }
+
+    // ---------------------------------------------------------- Aggiornamenti
+    private val _update = MutableStateFlow<Updater.Available?>(null)
+    val update: StateFlow<Updater.Available?> = _update.asStateFlow()
+    val updateState: StateFlow<Updater.State> = Updater.state
+    private val _updateDismissed = MutableStateFlow(false)
+    val updateDismissed: StateFlow<Boolean> = _updateDismissed.asStateFlow()
+    private val _updateChecked = MutableStateFlow<String?>(null)
+    /** Esito dell'ultimo controllo manuale, mostrato nel Profilo. */
+    val updateChecked: StateFlow<String?> = _updateChecked.asStateFlow()
+    private var lastUpdateCheck = 0L
+    val versionName: String = Updater.currentVersionName(app)
+
+    /** Controllo automatico all'apertura dell'app (al massimo ogni 30 minuti). */
+    fun checkUpdates(manual: Boolean = false) {
+        val now = System.currentTimeMillis()
+        if (!manual && now - lastUpdateCheck < 30 * 60_000) return
+        lastUpdateCheck = now
+        viewModelScope.launch {
+            if (manual) _updateChecked.value = "Controllo in corso…"
+            val u = Updater.check(getApplication(), Updater.Target.PHONE)
+            _update.value = u
+            if (manual) {
+                _updateDismissed.value = false
+                _updateChecked.value = if (u == null) "Hai già l'ultima versione ($versionName)." else null
+            }
+        }
+    }
+
+    fun dismissUpdate() { _updateDismissed.value = true; Updater.reset() }
+
+    fun installUpdate() {
+        val u = _update.value ?: return
+        val ctx = getApplication<Application>()
+        if (!Updater.canInstall(ctx)) {
+            Updater.openInstallPermissionSettings(ctx)
+            return
+        }
+        viewModelScope.launch { Updater.downloadAndInstall(ctx, u) }
     }
 
     override fun onCleared() {
