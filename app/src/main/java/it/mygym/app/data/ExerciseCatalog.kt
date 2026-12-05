@@ -62,6 +62,20 @@ data class LibraryItem(
     }
 }
 
+/** Filtro per attrezzo della libreria. */
+enum class Gear(val label: String, private val curated: Set<String>, private val catalog: Set<String>) {
+    ALL("Tutti", emptySet(), emptySet()),
+    MACHINE("Macchine", setOf("Macchina"), setOf("leverage machine", "sled machine", "assisted")),
+    CABLE("Cavi", setOf("Cavi", "Elastico / cavi"), setOf("cable", "rope")),
+    SMITH("Multipower", setOf("Multipower"), setOf("smith machine")),
+    BARBELL("Bilanciere", setOf("Bilanciere", "Bilanciere EZ"), setOf("barbell", "EZ bar", "olympic barbell", "trap bar")),
+    DUMBBELL("Manubri", setOf("Manubri", "Manubrio"), setOf("dumbbell", "kettlebell")),
+    BODY("Corpo libero", setOf("Corpo libero", "Ruota"), setOf("bodyweight", "weighted", "ab wheel", "suspension trainer"));
+
+    fun matchesCurated(equipment: String) = this == ALL || equipment in curated
+    fun matchesCatalog(e: String) = this == ALL || e.split(", ").any { it in catalog }
+}
+
 object ExerciseCatalog {
     private val mutex = Mutex()
     @Volatile private var cache: List<CatalogExercise>? = null
@@ -76,32 +90,58 @@ object ExerciseCatalog {
     suspend fun byGif(context: Context, gifId: String?): CatalogExercise? =
         gifId?.let { id -> all(context).firstOrNull { it.i == id } }
 
+    /** Parole italiane comuni in palestra → termini inglesi del catalogo. */
+    private val synonyms = listOf(
+        "pressa" to "leg press", "macchina" to "machine", "cavi" to "cable", "cavo" to "cable", "multipower" to "smith",
+        "manubri" to "dumbbell", "manubrio" to "dumbbell", "bilanciere" to "barbell", "panca" to "bench", "trazioni" to "pull-up",
+        "rematore" to "row", "alzate laterali" to "lateral raise", "alzate" to "raise", "croci" to "fly", "spinte" to "press",
+        "distensioni" to "press", "polpacci" to "calf", "affondi" to "lunge", "stacco" to "deadlift", "scrollate" to "shrug",
+        "tirate" to "upright row", "piegamenti" to "push-up", "addominali" to "crunch", "glutei" to "glute", "femorali" to "leg curl",
+        "pettorali" to "chest", "petto" to "chest", "spalle" to "shoulder", "dorso" to "back", "schiena" to "back",
+        "tricipiti" to "triceps", "bicipiti" to "biceps", "corda" to "rope", "inclinata" to "incline", "declinata" to "decline",
+        "seduto" to "seated", "in piedi" to "standing", "sdraiato" to "lying", "presa inversa" to "reverse grip", "presa supina" to "reverse grip",
+        "lat machine" to "pulldown", "pulley" to "seated row", "pectoral" to "fly", "pec deck" to "fly", "adduttori" to "adduction",
+        "abduttori" to "abduction", "adductor" to "adduction", "abductor" to "abduction", "hyperextension" to "back extension",
+    )
+
+    /** La query originale più la sua traduzione: un esercizio corrisponde se contiene tutte le parole di una delle due. */
+    private fun variants(q: String): List<List<String>> {
+        var t = q
+        synonyms.forEach { (it, en) -> t = t.replace(it, en) }
+        return listOf(q, t).distinct().map { v -> v.split(' ', '-').filter { it.isNotBlank() } }
+    }
+
+    private fun matches(text: String, vs: List<List<String>>) = vs.any { words -> words.all { text.contains(it) } }
+
     /**
-     * Libreria: prima gli esercizi curati in italiano; il catalogo completo compare se cerchi per nome
-     * o se chiedi di vedere tutto il gruppo ([full]).
+     * Libreria: prima gli esercizi curati in italiano, poi il catalogo completo.
+     * Il catalogo compare se cerchi per nome, se filtri per attrezzo o se chiedi tutto il gruppo ([full]).
      */
-    suspend fun search(context: Context, group: MuscleGroup?, query: String, full: Boolean): List<LibraryItem> {
+    suspend fun search(context: Context, group: MuscleGroup?, query: String, full: Boolean, gear: Gear = Gear.ALL): List<LibraryItem> {
         val q = query.trim().lowercase()
         val g = if (q.length >= 2) null else group
+        val vs = variants(q)
         val curated = Exercises.all
             .filter { g == null || it.group == g }
-            .filter { q.isEmpty() || it.name.lowercase().contains(q) || it.group.label.lowercase().contains(q) }
+            .filter { gear.matchesCurated(it.equipment) }
+            .filter { q.isEmpty() || matches(it.name.lowercase(), vs) || it.group.label.lowercase().contains(q) }
             .map { LibraryItem.of(it) }
-        if (q.length < 2 && !full) return curated
+        if (q.length < 2 && !full && gear == Gear.ALL) return curated
         val usedGifs = Exercises.all.mapNotNull { it.gifId }.toSet()
         val extra = all(context).asSequence()
             .filter { it.i !in usedGifs }
             .filter { g == null || it.group == g }
-            .filter { q.length < 2 || it.n.contains(q) || Translate.muscle(it.m).lowercase().contains(q) }
-            .take(if (q.length >= 2) 80 else 400)
+            .filter { gear.matchesCatalog(it.e) }
+            .filter { q.length < 2 || matches(it.n.lowercase(), vs) || Translate.muscle(it.m).lowercase().contains(q) }
+            .take(if (q.length >= 2) 120 else 400)
             .map { LibraryItem.of(it) }
             .toList()
         return curated + extra
     }
 
-    suspend fun countInGroup(context: Context, group: MuscleGroup): Int {
+    suspend fun countInGroup(context: Context, group: MuscleGroup, gear: Gear = Gear.ALL): Int {
         val usedGifs = Exercises.all.mapNotNull { it.gifId }.toSet()
-        return all(context).count { it.group == group && it.i !in usedGifs }
+        return all(context).count { it.group == group && it.i !in usedGifs && gear.matchesCatalog(it.e) }
     }
 }
 

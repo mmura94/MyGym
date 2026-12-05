@@ -122,6 +122,9 @@ abstract class ScreenshotsBase(private val mode: ThemeMode, private val dir: Str
         rule.mainClock.autoAdvance = false
         rule.setContent { MyGymTheme(mode) { LibraryScreen(replace = false, onBack = {}, onDone = {}) } }
         shot("10_libreria_esercizi")
+        tab("Macchine")
+        tab("Dorso")
+        shot("13_libreria_macchine")
     }
 }
 

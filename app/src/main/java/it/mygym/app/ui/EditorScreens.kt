@@ -2,6 +2,7 @@
 
 package it.mygym.app.ui
 
+import it.mygym.app.data.Gear
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -382,14 +383,15 @@ fun LibraryScreen(replace: Boolean, onBack: () -> Unit, onDone: (List<LibraryIte
     var query by remember { mutableStateOf("") }
     var group by remember { mutableStateOf(MuscleGroup.CHEST) }
     var full by remember { mutableStateOf(false) }
+    var gear by remember { mutableStateOf(Gear.ALL) }
     var items by remember { mutableStateOf<List<LibraryItem>>(emptyList()) }
     var extraCount by remember { mutableIntStateOf(0) }
     val picked = remember { mutableStateListOf<LibraryItem>() }
     var info by remember { mutableStateOf<LibraryItem?>(null) }
 
-    LaunchedEffect(group, query, full) {
-        items = ExerciseCatalog.search(context, group, query, full)
-        extraCount = ExerciseCatalog.countInGroup(context, group)
+    LaunchedEffect(group, query, full, gear) {
+        items = ExerciseCatalog.search(context, group, query, full, gear)
+        extraCount = ExerciseCatalog.countInGroup(context, group, gear)
     }
 
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -415,7 +417,7 @@ fun LibraryScreen(replace: Boolean, onBack: () -> Unit, onDone: (List<LibraryIte
                         textStyle = TextStyle(color = MaterialTheme.colorScheme.onSurface, fontSize = 15.sp, fontFamily = Inter, fontWeight = FontWeight.Medium),
                         cursorBrush = SolidColor(b.accentText),
                         modifier = Modifier.weight(1f).padding(horizontal = 10.dp, vertical = 14.dp),
-                        decorationBox = { inner -> Box { if (query.isEmpty()) Text("Cerca (anche in inglese: press, curl…)", color = b.muted, fontSize = 15.sp); inner() } },
+                        decorationBox = { inner -> Box { if (query.isEmpty()) Text("Cerca: pressa, lat machine, croci…", color = b.muted, fontSize = 15.sp); inner() } },
                     )
                     if (query.isNotEmpty()) IconSquare(Icons.Filled.Close, "Cancella ricerca", { query = "" }, container = Color.Transparent, size = 36.dp)
                 }
@@ -434,11 +436,26 @@ fun LibraryScreen(replace: Boolean, onBack: () -> Unit, onDone: (List<LibraryIte
                     }
                 }
             }
+            item {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Gear.entries.forEach { gr ->
+                        val on = gr == gear
+                        Text(
+                            gr.label,
+                            Modifier.clip(RoundedCornerShape(10.dp)).background(if (on) b.info else b.card)
+                                .border(1.dp, if (on) b.info else b.outline, RoundedCornerShape(10.dp))
+                                .clickable { gear = gr; full = false }.padding(horizontal = 12.dp, vertical = 7.dp),
+                            color = if (on) Color(0xFF0E0F12) else MaterialTheme.colorScheme.onSurface,
+                            fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, fontSize = 13.sp,
+                        )
+                    }
+                }
+            }
             val curated = items.filter { it.curated }
             val extra = items.filter { !it.curated }
             item {
                 Text(
-                    if (query.length >= 2) "Risultati per \"$query\"" else "${group.label} · libreria MyGym",
+                    if (query.length >= 2) "Risultati per \"$query\"" else "${group.label}${if (gear != Gear.ALL) " · " + gear.label else ""} · libreria MyGym",
                     fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.6.sp, color = b.muted, modifier = Modifier.padding(top = 4.dp),
                 )
             }
@@ -455,7 +472,10 @@ fun LibraryScreen(replace: Boolean, onBack: () -> Unit, onDone: (List<LibraryIte
                     if (replace) onDone(listOf(item)) else if (!picked.removeAll { p -> p.id == item.id }) picked.add(item)
                 }
             }
-            if (query.length < 2 && !full && extraCount > 0) item {
+            if (curated.isEmpty() && extra.isEmpty()) item {
+                Text("Nessun esercizio trovato. Prova un altro gruppo o un altro attrezzo.", fontSize = 13.sp, color = b.muted, modifier = Modifier.padding(vertical = 12.dp))
+            }
+            if (query.length < 2 && !full && gear == Gear.ALL && extraCount > 0) item {
                 SoftButton("Mostra altri $extraCount esercizi dal catalogo", { full = true }, Modifier.fillMaxWidth().padding(top = 6.dp))
             }
             item {
