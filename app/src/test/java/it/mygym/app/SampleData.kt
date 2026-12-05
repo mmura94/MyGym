@@ -19,6 +19,9 @@ object SampleData {
         "incline_db_press" to 18.0, "lat_pulldown" to 50.0, "leg_press" to 120.0, "lateral_raise" to 8.0,
         "triceps_pushdown" to 25.0, "deadlift" to 100.0, "db_bench" to 20.0, "bulgarian_split" to 14.0,
         "seated_row" to 50.0, "face_pull" to 20.0, "hammer_curl" to 14.0,
+        "leg_curl_seated" to 35.0, "machine_shoulder_press" to 30.0, "calf_machine_standing" to 60.0, "pec_deck" to 40.0,
+        "machine_lateral_raise" to 20.0, "chest_press" to 50.0, "machine_row" to 50.0, "leg_extension" to 40.0,
+        "reverse_pec_deck" to 25.0, "machine_preacher_curl" to 20.0, "calf_machine_seated" to 40.0,
     )
 
     fun history(now: Long = System.currentTimeMillis()): List<WorkoutRecord> {
