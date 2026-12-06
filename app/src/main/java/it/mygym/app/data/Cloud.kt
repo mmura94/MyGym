@@ -17,6 +17,7 @@ import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.SetOptions
 import com.google.firebase.firestore.Source
 import it.mygym.app.content.UserProfile
+import it.mygym.shared.ActiveSession
 import it.mygym.shared.Codec
 import it.mygym.shared.MyGymJson
 import it.mygym.shared.Program
@@ -155,8 +156,18 @@ object SessionRepository {
         propagate(context.applicationContext, _envelope.value)
     }
 
+    /** Sessione attiva, caricata da Firestore se il processo è appena ripartito (es. pulsante della notifica). */
+    suspend fun load(): ActiveSession? {
+        val uid = Cloud.uid ?: return null
+        return mutex.withLock {
+            ensureLoaded(uid)
+            _envelope.value.session
+        }
+    }
+
     private suspend fun propagate(context: Context, env: SessionEnvelope) {
         RestAlarm.sync(context, env.session?.restEndsAt)
+        WorkoutNotification.update(context, env.session)
         DataLayer.put(context, WearPaths.SESSION, Codec.encode(env))
     }
 }

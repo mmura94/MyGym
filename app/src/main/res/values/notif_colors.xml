@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Notifica dell'allenamento in corso: segue il tema di sistema, come lo sfondo delle notifiche. -->
+    <color name="notif_text">#121316</color>
+    <color name="notif_muted">#5B616B</color>
+    <color name="notif_chip">#14000000</color>
+    <color name="notif_soft">#1F000000</color>
+    <color name="notif_accent">#C8F23A</color>
+    <color name="notif_on_accent">#111309</color>
+    <color name="notif_accent_text">#4A6300</color>
+    <color name="notif_rest">#FF9F5A</color>
+    <color name="notif_on_rest">#1A0F06</color>
+    <color name="notif_rest_text">#A64B0C</color>
+</resources>

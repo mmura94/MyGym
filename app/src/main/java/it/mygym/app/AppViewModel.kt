@@ -10,6 +10,7 @@ import it.mygym.app.data.HistoryRepository
 import it.mygym.app.data.PhoneSync
 import it.mygym.app.data.ProfileRepository
 import it.mygym.app.data.SessionRepository
+import it.mygym.app.data.WorkoutNotification
 import it.mygym.app.ui.ThemeMode
 import it.mygym.app.content.UserProfile
 import it.mygym.shared.Program
@@ -109,6 +110,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
         } else {
             SessionRepository.stop()
+            WorkoutNotification.cancel(app)
             HistoryRepository.stop()
             ProfileRepository.stop()
         }
