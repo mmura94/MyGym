@@ -1,0 +1,17 @@
+{
+    "notes":  "Allenamento in corso nella schermata di blocco: recupero e prossima serie",
+    "phone":  {
+                  "versionCode":  7,
+                  "versionName":  "1.6",
+                  "url":  "https://raw.githubusercontent.com/mmura94/MyGym/updates/mygym-telefono.apk",
+                  "sha256":  "782f712230facae2138206f27f857a8d1bbbd2223eb95ede4cd3488315b7d068",
+                  "size":  18247401
+              },
+    "wear":  {
+                 "versionCode":  7,
+                 "versionName":  "1.6",
+                 "url":  "https://raw.githubusercontent.com/mmura94/MyGym/updates/mygym-orologio.apk",
+                 "sha256":  "81de80e670e371af1507bef3660fb2c8cd3c18ad16859de2dbf91eee08c17385",
+                 "size":  21271431
+             }
+}
