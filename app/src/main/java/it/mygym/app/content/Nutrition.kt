@@ -126,6 +126,7 @@ object Foods {
         Food("Gnocchi di patate", 130),
         Food("Gallette di riso o mais", 45, note = "circa 5 gallette"),
         Food("Corn flakes o cereali soffiati", 45),
+        Food("Fette biscottate", 50, note = "circa 6 fette"),
         Food("Frutta", 0, unit = "1 banana grande o 2 frutti medi"),
         Food("Miele o marmellata", 50, note = "solo prima dell'allenamento"),
     )
@@ -145,7 +146,13 @@ object Foods {
     fun of(m: Macro) = when (m) { Macro.PROTEIN -> protein; Macro.CARBS -> carbs; Macro.FAT -> fat }
 }
 
-/** Un pasto della giornata: porzioni e alimenti di esempio (in ordine di preferenza). */
+/** Un'alternativa per un pasto: un alimento per gruppo, indicato con l'inizio del nome in [Foods]. */
+data class MealOption(val label: String, val protein: String, val carb: String, val fat: String)
+
+/** Alternativa già calcolata in grammi, pronta da mostrare. */
+data class MealChoice(val label: String, val lines: List<String>)
+
+/** Un pasto della giornata: porzioni e alternative tra cui scegliere. */
 data class MealSlot(
     val time: String,
     val name: String,
@@ -153,25 +160,38 @@ data class MealSlot(
     val c: Double,
     val f: Double,
     val note: String?,
-    val proteinChoices: List<String>,
-    val carbChoices: List<String>,
-    val fatChoices: List<String>,
+    val options: List<MealOption>,
     val withVeg: Boolean,
 ) {
-    /** Esempio concreto in grammi, saltando gli alimenti esclusi dal profilo. */
-    fun example(excluded: List<String>): List<String> {
+    /** Alternative concrete in grammi, senza quelle che usano alimenti esclusi dal profilo. */
+    fun choices(excluded: List<String>): List<MealChoice> {
         fun ok(name: String) = excluded.none { it.isNotBlank() && name.contains(it.trim(), ignoreCase = true) }
-        fun pick(choices: List<String>, list: List<Food>, portions: Double): String? {
-            if (portions <= 0.0) return null
-            val food = choices.mapNotNull { c -> list.firstOrNull { it.name.startsWith(c) } }.firstOrNull { ok(it.name) }
-                ?: list.firstOrNull { ok(it.name) } ?: return null
-            return "${food.name} ${food.amount(portions)}"
+        fun find(list: List<Food>, prefix: String) = list.firstOrNull { it.name.startsWith(prefix) }
+        fun line(food: Food?, portions: Double) = if (portions > 0.0 && food != null) "${food.name} ${food.amount(portions)}" else null
+        val veg = Foods.vegetables.filter(::ok)
+        fun vegLine(i: Int): String? {
+            if (!withVeg || veg.isEmpty()) return null
+            val some = List(minOf(3, veg.size)) { veg[(i * 3 + it) % veg.size] }
+            return "Verdure a volontà (${some.joinToString(", ").lowercase()}…)"
         }
-        return listOfNotNull(
-            pick(carbChoices, Foods.carbs, c),
-            pick(proteinChoices, Foods.protein, p),
-            pick(fatChoices, Foods.fat, f),
-            if (withVeg) "Verdure a volontà (${Foods.vegetables.filter(::ok).take(3).joinToString(", ").lowercase()}…)" else null,
+
+        val result = options.mapIndexedNotNull { i, o ->
+            val used = listOf(find(Foods.carbs, o.carb) to c, find(Foods.protein, o.protein) to p, find(Foods.fat, o.fat) to f)
+            if (used.any { (food, portions) -> portions > 0.0 && (food == null || !ok(food.name)) }) return@mapIndexedNotNull null
+            MealChoice(o.label, used.mapNotNull { (food, portions) -> line(food, portions) } + listOfNotNull(vegLine(i)))
+        }
+        if (result.isNotEmpty()) return result
+        // Tutte le alternative contengono alimenti esclusi: ripiega sui primi alimenti ammessi.
+        return listOf(
+            MealChoice(
+                "Esempio",
+                listOfNotNull(
+                    line(Foods.carbs.firstOrNull { ok(it.name) }, c),
+                    line(Foods.protein.firstOrNull { ok(it.name) }, p),
+                    line(Foods.fat.firstOrNull { ok(it.name) }, f),
+                    vegLine(0),
+                ),
+            ),
         )
     }
 }
@@ -187,7 +207,57 @@ object MealPlanner {
 
     private data class Tpl(
         val time: String, val name: String, val ps: Double, val cs: Double, val fs: Double, val note: String?,
-        val prot: List<String>, val carb: List<String>, val fat: List<String>, val veg: Boolean,
+        val opts: List<MealOption>, val veg: Boolean,
+    )
+
+    /** Porta in testa l'alternativa [n], così giorni diversi propongono per prima una scelta diversa. */
+    private fun List<MealOption>.from(n: Int) = drop(n) + take(n)
+
+    private val breakfastOptions = listOf(
+        MealOption("Yogurt e avena", "Yogurt greco", "Fiocchi d'avena", "Noci"),
+        MealOption("Uova e pane", "Uova", "Pane", "Avocado"),
+        MealOption("Skyr e cereali", "Skyr", "Corn flakes", "Cioccolato"),
+        MealOption("Porridge proteico", "Proteine whey", "Fiocchi d'avena", "Burro di arachidi"),
+        MealOption("Ricotta e fette", "Ricotta", "Fette biscottate", "Noci"),
+        MealOption("Fiocchi di latte e pane", "Fiocchi di latte", "Pane", "Burro di arachidi"),
+    )
+    private val snackOptions = listOf(
+        MealOption("Panino con bresaola", "Bresaola", "Pane", "Noci"),
+        MealOption("Yogurt e frutta", "Yogurt greco", "Frutta", "Noci"),
+        MealOption("Shake e frutta", "Proteine whey", "Frutta", "Burro di arachidi"),
+        MealOption("Skyr e gallette", "Skyr", "Gallette", "Cioccolato"),
+        MealOption("Tonno e gallette", "Tonno", "Gallette", "Avocado"),
+    )
+    private val lunchOptions = listOf(
+        MealOption("Pollo e pasta o riso", "Petto di pollo", "Pasta", "Olio"),
+        MealOption("Tonno e cous cous", "Tonno", "Cous cous", "Olio"),
+        MealOption("Legumi e cereali", "Lenticchie", "Pasta", "Olio"),
+        MealOption("Manzo e patate", "Manzo", "Patate", "Olio"),
+        MealOption("Uova e pane", "Uova", "Pane", "Avocado"),
+        MealOption("Bresaola e pane", "Bresaola", "Pane", "Parmigiano"),
+    )
+    private val dinnerOptions = listOf(
+        MealOption("Pesce e patate", "Pesce bianco", "Patate", "Olio"),
+        MealOption("Salmone e riso", "Salmone", "Pasta", "Olio"),
+        MealOption("Pollo e pane", "Petto di pollo", "Pane", "Olio"),
+        MealOption("Manzo e patate dolci", "Manzo", "Patate dolci", "Olio"),
+        MealOption("Frittata e pane", "Uova", "Pane", "Parmigiano"),
+        MealOption("Gamberi e cous cous", "Gamberi", "Cous cous", "Olio"),
+        MealOption("Tofu e riso", "Tofu", "Pasta", "Semi"),
+    )
+    private val preWorkoutOptions = listOf(
+        MealOption("Panino con bresaola", "Bresaola", "Pane", "Noci"),
+        MealOption("Shake e banana", "Proteine whey", "Frutta", "Noci"),
+        MealOption("Yogurt e miele", "Yogurt greco", "Miele", "Noci"),
+        MealOption("Skyr e gallette", "Skyr", "Gallette", "Noci"),
+        MealOption("Fiocchi di latte e fette", "Fiocchi di latte", "Fette biscottate", "Noci"),
+    )
+    private val afternoonSnackOptions = listOf(
+        MealOption("Skyr e gallette", "Skyr", "Gallette", "Noci"),
+        MealOption("Ricotta e frutta", "Ricotta", "Frutta", "Cioccolato"),
+        MealOption("Yogurt e frutta", "Yogurt greco", "Frutta", "Noci"),
+        MealOption("Fiocchi di latte e pane", "Fiocchi di latte", "Pane", "Avocado"),
+        MealOption("Shake e gallette", "Proteine whey", "Gallette", "Burro di arachidi"),
     )
 
     /** Ripartisce le porzioni del giorno nei 5 pasti, attorno all'orario di allenamento. */
@@ -197,40 +267,40 @@ object MealPlanner {
         // Circa 0,28 g di grassi per ogni grammo di proteine arrivano già da carne, pesce, uova e latticini.
         val fTot = ((t.fat - t.protein * 0.28) / 10.0).coerceAtLeast(2.0)
 
-        val breakfast = Tpl("7:30", "Colazione", .18, .22, .3, null, listOf("Yogurt greco", "Skyr"), listOf("Fiocchi d'avena", "Pane"), listOf("Noci", "Burro di arachidi"), false)
-        val snack = Tpl("10:30", "Spuntino", .17, .11, 0.0, null, listOf("Bresaola", "Proteine whey"), listOf("Pane", "Frutta"), emptyList(), false)
-        val lunch = Tpl("13:00", "Pranzo", .27, .22, .35, null, listOf("Petto di pollo", "Tonno"), listOf("Pasta", "Cous cous"), listOf("Olio"), true)
-        val dinner = Tpl("20:00", "Cena", .28, .23, .35, null, listOf("Pesce bianco", "Salmone"), listOf("Patate", "Pane"), listOf("Olio"), true)
+        val breakfast = Tpl("7:30", "Colazione", .18, .22, .3, null, breakfastOptions, false)
+        val snack = Tpl("10:30", "Spuntino", .17, .11, 0.0, null, snackOptions, false)
+        val lunch = Tpl("13:00", "Pranzo", .27, .22, .35, null, lunchOptions, true)
+        val dinner = Tpl("20:00", "Cena", .28, .23, .35, null, dinnerOptions, true)
         val pre = "60-90 minuti prima: carboidrati facili, pochi grassi e poche fibre"
 
         val tpls: List<Tpl> = if (training) when (profile.trainingTime) {
             TrainingTime.MORNING -> listOf(
-                Tpl("7:00", "Pre-allenamento", .1, .2, 0.0, "Leggero e veloce da digerire, 45-60 minuti prima", listOf("Proteine whey"), listOf("Frutta", "Gallette"), emptyList(), false),
-                Tpl("10:00", "Colazione post-allenamento", .25, .3, .25, "Il pasto più ricco di carboidrati: ricarica le energie", listOf("Yogurt greco", "Uova"), listOf("Fiocchi d'avena", "Pane"), listOf("Noci"), false),
+                Tpl("7:00", "Pre-allenamento", .1, .2, 0.0, "Leggero e veloce da digerire, 45-60 minuti prima", preWorkoutOptions.from(1), false),
+                Tpl("10:00", "Colazione post-allenamento", .25, .3, .25, "Il pasto più ricco di carboidrati: ricarica le energie", breakfastOptions, false),
                 lunch.copy(ps = .25, cs = .22),
-                snack.copy(time = "16:30", name = "Merenda", cs = .08, fs = .1, fat = listOf("Noci")),
+                snack.copy(time = "16:30", name = "Merenda", cs = .08, fs = .1, opts = afternoonSnackOptions),
                 dinner.copy(ps = .25, cs = .2, fs = .3),
             )
             TrainingTime.AFTERNOON -> listOf(
                 breakfast, snack, lunch,
-                Tpl("16:30", "Pre-allenamento", .08, .22, 0.0, pre, listOf("Bresaola", "Proteine whey"), listOf("Pane", "Gallette"), emptyList(), false),
-                dinner.copy(name = "Cena post-allenamento", note = "Entro 2 ore dalla fine: carboidrati e proteine per il recupero", carb = listOf("Pasta", "Pane")),
+                Tpl("16:30", "Pre-allenamento", .08, .22, 0.0, pre, preWorkoutOptions, false),
+                dinner.copy(name = "Cena post-allenamento", note = "Entro 2 ore dalla fine: carboidrati e proteine per il recupero", opts = dinnerOptions.from(1)),
             )
             TrainingTime.EVENING -> listOf(
                 breakfast, snack, lunch,
-                Tpl("17:30", "Pre-allenamento", .1, .22, 0.0, pre, listOf("Bresaola", "Proteine whey"), listOf("Pane", "Gallette"), emptyList(), false),
-                dinner.copy(time = "21:30", name = "Cena post-allenamento", fs = .25, note = "Anche se è tardi non saltarla: carboidrati e proteine per il recupero", carb = listOf("Pasta", "Patate")),
+                Tpl("17:30", "Pre-allenamento", .1, .22, 0.0, pre, preWorkoutOptions, false),
+                dinner.copy(time = "21:30", name = "Cena post-allenamento", fs = .25, note = "Anche se è tardi non saltarla: carboidrati e proteine per il recupero", opts = dinnerOptions.from(1)),
             )
         } else listOf(
-            breakfast.copy(cs = .27, fs = .25, prot = listOf("Uova", "Yogurt greco"), carb = listOf("Pane", "Fiocchi d'avena"), fat = listOf("Avocado", "Noci")),
-            snack.copy(cs = .13),
-            lunch.copy(ps = .25, cs = .27, fs = .25, prot = listOf("Lenticchie", "Petto di pollo"), carb = listOf("Pasta", "Cous cous")),
-            Tpl("16:30", "Merenda", .17, .06, .25, null, listOf("Skyr", "Ricotta"), listOf("Gallette", "Frutta"), listOf("Noci", "Cioccolato"), false),
-            dinner.copy(ps = .25, cs = .27, fs = .25, prot = listOf("Salmone", "Manzo"), carb = listOf("Patate", "Pane")),
+            breakfast.copy(cs = .27, fs = .25, opts = breakfastOptions.from(1)),
+            snack.copy(cs = .13, opts = snackOptions.from(1)),
+            lunch.copy(ps = .25, cs = .27, fs = .25, opts = lunchOptions.from(2)),
+            Tpl("16:30", "Merenda", .17, .06, .25, null, afternoonSnackOptions, false),
+            dinner.copy(ps = .25, cs = .27, fs = .25, opts = dinnerOptions.from(1)),
         )
 
         val meals = tpls.map { x ->
-            MealSlot(x.time, x.name, half(pTot * x.ps), half(cTot * x.cs), half(fTot * x.fs), x.note, x.prot, x.carb, x.fat, x.veg)
+            MealSlot(x.time, x.name, half(pTot * x.ps), half(cTot * x.cs), half(fTot * x.fs), x.note, x.opts, x.veg)
         }
         return DayPlan(training, meals)
     }
@@ -252,7 +322,8 @@ object NutritionGuide {
     val howTo = GuideSection(
         "Come funziona",
         listOf(
-            "Ogni pasto è fatto di porzioni: P proteine, C carboidrati, G grassi. Scegli tu gli alimenti dalla tabella delle porzioni, così puoi variare ogni giorno.",
+            "Ogni pasto è fatto di porzioni: P proteine, C carboidrati, G grassi.",
+            "Per ogni pasto trovi più alternative già calcolate in grammi: tocca quella che preferisci. Puoi anche comporre il tuo pasto dalla tabella delle porzioni.",
             "Le verdure sono libere a pranzo e a cena: almeno 200-300 g per pasto, crude o cotte.",
             "I pesi sono sempre a crudo e al netto degli scarti. Le prime 2 settimane pesa tutto, poi andrai a occhio.",
             "Mezza porzione è metà della quantità in tabella.",

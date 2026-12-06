@@ -3,6 +3,7 @@
 package it.mygym.app.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +23,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -146,8 +148,30 @@ private fun MealCard(meal: MealSlot, excluded: List<String>) {
                     if (meal.f > 0) MacroPill(Macro.FAT, meal.f)
                 }
                 meal.note?.let { Text(it, fontSize = 12.sp, fontStyle = FontStyle.Italic, color = b.muted) }
-                Text("Esempio", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = b.muted, letterSpacing = 0.6.sp)
-                meal.example(excluded).forEach { Text("• $it", fontSize = 13.sp, lineHeight = 18.sp) }
+                val choices = remember(meal, excluded) { meal.choices(excluded) }
+                var selected by rememberSaveable(meal.name) { mutableIntStateOf(0) }
+                val current = choices[selected.coerceIn(0, choices.lastIndex)]
+                if (choices.size > 1) {
+                    Text("Scegli un'alternativa", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = b.muted, letterSpacing = 0.6.sp)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        choices.forEachIndexed { i, choice ->
+                            val on = choice === current
+                            Text(
+                                choice.label,
+                                Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(if (on) b.accent else b.cardHigh)
+                                    .clickable { selected = i }
+                                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                                color = if (on) b.onAccent else MaterialTheme.colorScheme.onSurface,
+                                fontSize = 12.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, maxLines = 1,
+                            )
+                        }
+                    }
+                } else {
+                    Text("Esempio", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = b.muted, letterSpacing = 0.6.sp)
+                }
+                current.lines.forEach { Text("• $it", fontSize = 13.sp, lineHeight = 18.sp) }
             }
         }
     }
