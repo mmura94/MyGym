@@ -1,11 +1,10 @@
 # MyGym
 
-App Android (telefono + Wear OS) per allenamento e nutrizione:
+App Android (telefono + Wear OS) per l'allenamento:
 
 - **Allenamento** in stile Hevy: schede *Massa* e *Definizione* (full body A/B/C, 2-3 sedute a settimana), serie/ripetizioni/carico per esercizio, colonna "precedente", progressione automatica dei carichi, timer di recupero, storico, record personali e grafici.
 - **Orologio** (Pixel Watch 2): avvio e svolgimento dell'allenamento dal polso, +/- per kg e ripetizioni, timer di recupero con vibrazione, icona sul quadrante durante la seduta.
 - **Sincronizzazione**: una serie segnata come fatta sull'orologio appare sul telefono e viceversa. Tutto è salvato sul cloud (Firebase) con il tuo account.
-- **Nutrizione**: guida "a scelta", per colori di gruppi alimentari (non una dieta fissa), per massa e definizione, senza pomodori.
 
 ## Come funziona la sincronizzazione
 
@@ -72,12 +71,12 @@ $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
 | Modulo | Contenuto |
 | --- | --- |
 | `shared` | Modelli, logica della sessione (`SessionEngine`), schede (`Programs.kt`), progressione (`SessionFactory`), statistiche, timer di recupero, Data Layer |
-| `app` | App telefono (Compose Material 3), Firebase Auth + Firestore, guida nutrizionale (`content/Nutrition.kt`) |
+| `app` | App telefono (Compose Material 3), Firebase Auth + Firestore |
 | `wear` | App Wear OS (Compose for Wear OS), coda delle azioni, servizio in primo piano con Ongoing Activity |
 
 Test della logica di sincronizzazione: `.\gradlew.bat :shared:testDebugUnitTest`
 
-> Le indicazioni di allenamento e alimentazione sono generali e non sostituiscono il parere di un medico o di un nutrizionista.
+> Le indicazioni di allenamento sono generali e non sostituiscono il parere di un medico.
 
 ## Grafica e tema scuro
 

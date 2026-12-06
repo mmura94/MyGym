@@ -11,8 +11,6 @@ import it.mygym.app.data.PhoneSync
 import it.mygym.app.data.ProfileRepository
 import it.mygym.app.data.SessionRepository
 import it.mygym.app.ui.ThemeMode
-import it.mygym.app.content.NutritionCalc
-import it.mygym.app.content.Targets
 import it.mygym.app.content.UserProfile
 import it.mygym.shared.Program
 import it.mygym.shared.Routine
@@ -79,8 +77,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         .stateIn(viewModelScope, SharingStarted.Eagerly, Programs.effective(programId.value, customRoutines.value))
     val catalog: StateFlow<RoutineCatalog> = combine(program, workouts) { p, w -> SessionFactory.catalog(p, w) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, SessionFactory.catalog(program.value, workouts.value))
-    val targets: StateFlow<Targets> = combine(profile, programId) { pr, id -> NutritionCalc.targets(pr, id) }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, NutritionCalc.targets(profile.value, programId.value))
 
     private val authListener = FirebaseAuth.AuthStateListener { a ->
         _user.value = a.currentUser

@@ -220,7 +220,7 @@ object Programs {
         goal = "Aumento di massa muscolare (lean bulk)",
         description = "Tre allenamenti total body da 60-80'. Ogni muscolo viene stimolato 2-3 volte a settimana con 10-16 serie allenanti: la frequenza ideale quando ti alleni 2-3 volte. Range 6-12 ripetizioni sui fondamentali, 10-15 sui complementari.",
         guidelines = commonGuidelines + listOf(
-            "Obiettivo: +0,2/0,35 kg di peso corporeo a settimana. Se i carichi salgono e il peso è stabile, mangia di più (vedi Nutrizione).",
+            "Obiettivo: +0,2/0,35 kg di peso corporeo a settimana. Se i carichi salgono e il peso è stabile, mangia di più.",
         ),
         routines = listOf(
             Routine(

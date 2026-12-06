@@ -25,7 +25,6 @@ import androidx.compose.material.icons.automirrored.filled.ShowChart
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -56,7 +55,6 @@ private enum class Tab(val label: String, val icon: ImageVector) {
     Workout("Allena", Icons.Filled.FitnessCenter),
     History("Storico", Icons.Filled.History),
     Progress("Progressi", Icons.AutoMirrored.Filled.ShowChart),
-    Nutrition("Nutrizione", Icons.Filled.Restaurant),
     Profile("Profilo", Icons.Filled.Person),
 }
 
@@ -151,7 +149,6 @@ fun MainScreen(vm: AppViewModel) {
                         )
                         Tab.History -> HistoryScreen(workouts, onOpen = { detailId = it })
                         Tab.Progress -> ProgressScreen(workouts)
-                        Tab.Nutrition -> NutritionScreen(vm)
                         Tab.Profile -> ProfileScreen(vm)
                     }
                 }

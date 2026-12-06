@@ -19,7 +19,6 @@ import it.mygym.app.ui.ProfileScreen
 import it.mygym.app.ui.RoutineDetailScreen
 import it.mygym.app.ui.MainScreen
 import it.mygym.app.ui.MyGymTheme
-import it.mygym.app.ui.NutritionScreen
 import it.mygym.app.ui.ThemeMode
 import it.mygym.app.ui.WorkoutDetailScreen
 import it.mygym.shared.Programs
@@ -98,8 +97,6 @@ abstract class ScreenshotsBase(private val mode: ThemeMode, private val dir: Str
 
     @Test fun s05_progressi() { main(); tab("Progressi"); shot("05_progressi") }
 
-    @Test fun s06_nutrizione() { main(); tab("Nutrizione"); shot("06_nutrizione") }
-
     @Test fun s08_profilo() { main(); tab("Profilo"); shot("08_profilo") }
 
     @Test fun s09_editor() {
@@ -131,25 +128,17 @@ abstract class ScreenshotsBase(private val mode: ThemeMode, private val dir: Str
 class ScreenshotsLightTest : ScreenshotsBase(ThemeMode.LIGHT, "../docs/screenshots/telefono")
 class ScreenshotsDarkTest : ScreenshotsBase(ThemeMode.DARK, "../docs/screenshots/telefono-scuro")
 
-/** Pagina intera della guida alimentare (schermo molto alto). */
+/** Pagina intera del profilo (schermo molto alto). */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w411dp-h4200dp-xxhdpi")
-class NutritionFullPageTest {
+class ProfileFullPageTest {
     @get:Rule val rule = createComposeRule()
 
     private fun vm(): AppViewModel {
         val vm = AppViewModel(ApplicationProvider.getApplicationContext<Application>())
         shadowOf(Looper.getMainLooper()).idle()
         return vm
-    }
-
-    @Test fun s07_nutrizioneCompleta() {
-        val vm = vm()
-        rule.mainClock.autoAdvance = false
-        rule.setContent { MyGymTheme(ThemeMode.DARK) { NutritionScreen(vm) } }
-        rule.mainClock.advanceTimeBy(1_000)
-        rule.onRoot().captureRoboImage("../docs/screenshots/telefono-scuro/07_guida_alimentare_completa.png")
     }
 
     @Test fun s11_profiloCompleto() {
